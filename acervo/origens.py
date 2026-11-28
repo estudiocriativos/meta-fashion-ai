@@ -29,7 +29,8 @@ PASTAS = {
 
 PADROES_NOME = [
     (re.compile(r"^(chatgpt image|dall[·.\-_ ]?e)", re.I), "chatgpt"),
-    (re.compile(r"^file-[A-Za-z0-9]{10,}", re.I), "chatgpt"),
+    (re.compile(r"^file[-_][A-Za-z0-9]{10,}", re.I), "chatgpt"),
+    (re.compile(r"^takeout-", re.I), "gemini"),  # zip do Google Takeout (exportar só o Gemini)
     (re.compile(r"sora", re.I), "chatgpt"),
     (re.compile(r"^gemini[_ ]generated[_ ]image", re.I), "gemini"),
     (re.compile(r"(^|[_\- ])(veo|imagen|whisk|gemini)([_\- ]|\d|$)", re.I), "gemini"),
@@ -176,6 +177,7 @@ def mapa_prompts_chatgpt(conversations_json: Path) -> dict[str, dict]:
                               or (meta.get("generation") or {}).get("prompt") or ultimo_pedido)
                     ts = msg.get("create_time")
                     mapa[fid] = {
+                        "autor": autor,  # "user" = foto que ela enviou no chat, não é geração
                         "prompt": prompt,
                         "data": datetime.fromtimestamp(ts).isoformat() if ts else None,
                         "conversa": titulo,
@@ -194,10 +196,12 @@ def identificar(caminho: Path, raiz: Path | None = None, mapa_chatgpt: dict | No
     criado_em = data_por_nome(nome)
 
     if mapa_chatgpt:
-        m = re.match(r"^(file-[A-Za-z0-9]+)", nome)
+        m = re.match(r"^(file[-_][A-Za-z0-9]+)", nome)
         if m:
             for fid, info in mapa_chatgpt.items():
                 if fid.startswith(m.group(1)) or m.group(1).startswith(fid):
+                    if info.get("autor") == "user":
+                        return {"origem": "envio_usuario", "prompt": None, "criado_em": info.get("data")}
                     prompt = prompt or info.get("prompt")
                     criado_em = criado_em or info.get("data")
                     origem = "chatgpt"

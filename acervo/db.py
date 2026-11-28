@@ -152,6 +152,10 @@ class Banco:
                 "SELECT status, COUNT(*) FROM carrosseis GROUP BY status")},
         }
 
+    def ultima_importacao_por_origem(self) -> dict[str, str]:
+        return {r[0]: r[1] for r in self.con.execute(
+            "SELECT origem, MAX(importado_em) FROM itens GROUP BY origem")}
+
     # ── carrosséis ───────────────────────────────────────────────────────────
     def inserir_carrossel(self, c: dict, slides: list[dict]) -> int:
         with self.tx() as con:

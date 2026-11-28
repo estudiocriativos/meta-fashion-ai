@@ -85,6 +85,9 @@ def importar_arquivo(banco: Banco, pastas: Pastas, caminho: Path, raiz: Path | N
         info["origem"] = origem_forcada
     elif info["origem"] == "desconhecida" and origem_dica:
         info["origem"] = origem_dica
+    if info["origem"] == "envio_usuario":  # foto que ela mesma subiu no ChatGPT: não entra no acervo
+        rel.ignorados += 1
+        return None
     if so_ia and info["origem"] == "desconhecida":
         rel.ignorados += 1
         return None

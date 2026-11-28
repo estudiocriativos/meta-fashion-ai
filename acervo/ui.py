@@ -60,7 +60,45 @@ def _processar(ps, banco, analisar_depois: bool):
 
 
 # ── abas ─────────────────────────────────────────────────────────────────────
+LINKS_EXPORT = {
+    "chatgpt": ("ChatGPT", "https://chatgpt.com/#settings/DataControls",
+                "Configurações → Controles de dados → **Exportar dados**. O .zip chega por e-mail; "
+                "baixe e solte aqui (ou só deixe na pasta Downloads)."),
+    "midjourney": ("Midjourney", "https://www.midjourney.com/archive",
+                   "Abra o **Archive**, selecione as imagens do mês (Shift+clique no primeiro e no último) "
+                   "e clique em **Download**."),
+    "gemini": ("Gemini", "https://takeout.google.com/",
+               "No **Google Takeout**, desmarque tudo, marque só o Gemini e exporte. Dá para agendar "
+               "para repetir a cada 2 meses."),
+}
+DIAS_LEMBRETE = 30
+
+
+def _dias_desde(iso: str | None) -> int | None:
+    from datetime import datetime
+    if not iso:
+        return None
+    try:
+        return (datetime.now() - datetime.fromisoformat(iso)).days
+    except ValueError:
+        return None
+
+
+def _dia_de_exportar(banco):
+    ultimas = banco.ultima_importacao_por_origem()
+    atrasadas = [k for k in LINKS_EXPORT if (_dias_desde(ultimas.get(k)) or 999) >= DIAS_LEMBRETE]
+    titulo = ("✦ Dia de exportar: " + ", ".join(LINKS_EXPORT[k][0] for k in atrasadas)) if atrasadas \
+        else "✓ Exports em dia"
+    with st.expander(titulo, expanded=bool(atrasadas)):
+        st.caption("Uma vez por mês, 5 minutos: puxar tudo o que foi gerado de uma vez, sem baixar imagem por imagem.")
+        for chave, (nome, url, como) in LINKS_EXPORT.items():
+            dias = _dias_desde(ultimas.get(chave))
+            quando = "nunca importado" if dias is None else ("hoje" if dias == 0 else f"há {dias} dias")
+            st.markdown(f"**{nome}** · último: {quando} · [abrir]({url})  \n{como}")
+
+
 def _aba_importar(ps, banco):
+    _dia_de_exportar(banco)
     c = banco.contagem()
     cols = st.columns(5)
     for col, (rot, val) in zip(cols, [("no acervo", c["total"]), ("imagens", c["imagens"]), ("vídeos", c["videos"]),
@@ -97,20 +135,15 @@ def _aba_importar(ps, banco):
             _processar(ps, banco, True)
 
     with dir_:
-        st.markdown("#### Como tirar os arquivos de cada IA")
-        with st.expander("Midjourney", expanded=True):
-            st.markdown("No site, abra **Organize/Archive**, selecione várias imagens (Shift+clique ou arrastar) "
-                        "e clique em **Download**. Jogue o .zip aqui. O nome do arquivo já traz o prompt.")
-        with st.expander("ChatGPT (imagens e Sora)"):
-            st.markdown("**Configurações → Controles de dados → Exportar dados.** Chega um e-mail com um .zip; "
-                        "envie o zip inteiro: o sistema lê o `conversations.json` e recupera o prompt de cada "
-                        "imagem. Para poucas imagens, baixe pela **Biblioteca** do ChatGPT.")
-        with st.expander("Gemini (imagens e vídeos Veo)"):
-            st.markdown("Baixe pelo botão de download de cada imagem/vídeo, ou em lote pelo **Google Takeout** "
-                        "(takeout.google.com). Os arquivos `Gemini_Generated_Image_…` são reconhecidos sozinhos.")
-        with st.expander("Automático no computador"):
-            st.markdown("Deixe rodando no computador da Fran e tudo que ela baixar de IA entra sozinho:")
-            st.code("python -m acervo vigiar --pasta ~/Downloads --so-ia", language="bash")
+        st.markdown("#### Como funciona")
+        st.markdown(
+            "1. **Uma vez por mês**, faça o *Dia de exportar* (lista no topo da página).\n"
+            "2. Os .zip que chegam na pasta **Downloads** entram sozinhos no acervo "
+            "(ou solte-os aqui ao lado).\n"
+            "3. A IA analisa cada imagem e monta os carrosséis na aba **Carrosséis**.\n"
+            "4. Escolha, ajuste a legenda, baixe o .zip e poste. Depois clique em **Postei**.")
+        st.caption("Imagens que ela mesma enviou ao ChatGPT (fotos, referências) são ignoradas; "
+                   "só entra o que foi gerado.")
 
 
 def _aba_acervo(ps, banco):
