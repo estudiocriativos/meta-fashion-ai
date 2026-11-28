@@ -69,9 +69,10 @@ def agora() -> str:
 class Banco:
     def __init__(self, caminho: Path):
         self.caminho = Path(caminho)
-        self.con = sqlite3.connect(self.caminho, check_same_thread=False)
+        self.con = sqlite3.connect(self.caminho, check_same_thread=False, timeout=30)
         self.con.row_factory = sqlite3.Row
         self.con.execute("PRAGMA foreign_keys = ON")
+        self.con.execute("PRAGMA journal_mode = WAL")  # app e vigia usam o banco ao mesmo tempo
         self.con.executescript(ESQUEMA)
 
     @contextmanager

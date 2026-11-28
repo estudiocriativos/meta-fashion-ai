@@ -160,7 +160,8 @@ def importar_arquivo(banco: Banco, pastas: Pastas, caminho: Path, raiz: Path | N
 
 
 def importar_pasta(banco: Banco, pastas: Pastas, pasta: Path | None = None, mover: bool = True,
-                   so_ia: bool = False, progresso: Callable[[str], None] | None = None) -> Relatorio:
+                   so_ia: bool = False, progresso: Callable[[str], None] | None = None,
+                   somente: set[Path] | None = None) -> Relatorio:
     """Importa tudo que estiver na pasta (padrão: entrada/).
 
     mover=True tira os originais da entrada e guarda em importados/ (assim a entrada
@@ -175,7 +176,7 @@ def importar_pasta(banco: Banco, pastas: Pastas, pasta: Path | None = None, move
         lotes: list[tuple[Path, list[Path], str | None]] = []
         mapa: dict = {}
         for arq in _arquivos(pasta):
-            if pastas.importados in arq.parents:
+            if pastas.importados in arq.parents or (somente is not None and arq not in somente):
                 continue
             dica = origens.origem_por_caminho(arq, pasta) or origens.origem_por_nome(arq.name)
             if arq.suffix.lower() in EXT_ZIP:
@@ -222,25 +223,41 @@ def importar_pasta(banco: Banco, pastas: Pastas, pasta: Path | None = None, move
 
 
 def vigiar(banco: Banco, pastas: Pastas, pasta: Path | None = None, intervalo: int = 30,
-           so_ia: bool = False, mover: bool = True) -> None:
-    """Fica de olho na pasta e importa o que chegar (Ctrl+C para parar)."""
-    pasta = Path(pasta or pastas.entrada)
-    print(f"Vigiando {pasta} a cada {intervalo}s… (Ctrl+C para parar)")
-    vistos: dict[Path, float] = {}
-    while True:
-        prontos = False
-        for arq in _arquivos(pasta):
-            ext = arq.suffix.lower()
-            if ext not in EXT_IMAGEM | EXT_VIDEO | EXT_ZIP:
-                continue
-            tam = arq.stat().st_size
-            # só importa quando o download terminou (tamanho estável entre duas leituras)
-            if vistos.get(arq) == tam:
-                prontos = True
-            vistos[arq] = tam
+           so_ia: bool = False, mover: bool = True, depois: Callable[[Relatorio], None] | None = None,
+           parar: Callable[[], bool] | None = None) -> None:
+    """Fica de olho na pasta e importa o que chegar.
+
+    Cada arquivo é olhado uma vez só (por caminho+tamanho+data): o que não for de IA
+    fica onde está e não é reprocessado. `depois` roda após cada importação com novidades.
+    """
+    pasta = Path(pasta or pastas.entrada).resolve()
+    print(f"Vigiando {pasta} a cada {intervalo}s…", flush=True)
+    tamanhos: dict[Path, int] = {}
+    vistos: set[tuple] = set()
+    while not (parar and parar()):
+        prontos: set[Path] = set()
+        try:
+            for arq in _arquivos(pasta):
+                if arq.suffix.lower() not in EXT_IMAGEM | EXT_VIDEO | EXT_ZIP | {".json"}:
+                    continue
+                st_ = arq.stat()
+                assinatura = (arq, st_.st_size, st_.st_mtime)
+                if assinatura in vistos:
+                    continue
+                # só importa quando o download terminou (tamanho estável entre duas leituras)
+                if tamanhos.get(arq) == st_.st_size:
+                    prontos.add(arq)
+                    vistos.add(assinatura)
+                tamanhos[arq] = st_.st_size
+        except OSError as e:
+            print("erro lendo a pasta:", e, flush=True)
         if prontos:
-            rel = importar_pasta(banco, pastas, pasta, mover=mover, so_ia=so_ia)
+            rel = importar_pasta(banco, pastas, pasta, mover=mover, so_ia=so_ia, somente=prontos)
             if rel.novos or rel.erros:
-                print(time.strftime("%H:%M:%S"), rel)
-            vistos = {p: s for p, s in vistos.items() if p.exists()}
+                print(time.strftime("%H:%M:%S"), rel, flush=True)
+                for e in rel.erros:
+                    print("  erro:", e, flush=True)
+            if rel.novos and depois:
+                depois(rel)
+            tamanhos = {p: t for p, t in tamanhos.items() if p.exists()}
         time.sleep(intervalo)
