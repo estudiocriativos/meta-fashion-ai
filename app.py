@@ -198,7 +198,7 @@ with st.sidebar:
 
     pagina = st.radio(
         "nav",
-        ["✦  Dashboard", "◈  Planos", "◇  Sketch", "◉  Vogue", "▷  Runway", "✿  Couture", "◻  Academy"],
+        ["✦  Dashboard", "▣  Acervo", "◈  Planos", "◇  Sketch", "◉  Vogue", "▷  Runway", "✿  Couture", "◻  Academy"],
         label_visibility="collapsed",
     )
 
@@ -266,6 +266,12 @@ if pagina == "✦  Dashboard":
             </div>
             """, unsafe_allow_html=True)
             st.button("Acessar", key=f"dash_{i}", use_container_width=True)
+
+
+# ── ACERVO ────────────────────────────────────────────────────────────────────
+elif pagina == "▣  Acervo":
+    from acervo.ui import render as render_acervo
+    render_acervo()
 
 
 # ── PLANOS ────────────────────────────────────────────────────────────────────

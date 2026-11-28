@@ -1,0 +1,4 @@
+dados_acervo/
+__pycache__/
+*.pyc
+.pytest_cache/
